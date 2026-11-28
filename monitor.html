@@ -1918,6 +1918,22 @@
             font-size: 14px; cursor: pointer; transition: transform .15s;
         }
         #suspendedOverlay button:hover { transform: scale(1.04); }
+
+        /* ── Terms of Service consent (registration form) ── */
+        .tos-box { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--border2); border-radius: var(--radius); background: var(--bg); transition: border-color var(--tr), background var(--tr); }
+        .tos-box.ok { border-color: var(--success); background: rgba(22, 163, 74, .07); }
+        .tos-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 13px; line-height: 1.45; color: var(--text); }
+        .tos-check input { width: 18px; height: 18px; margin-top: 1px; flex: none; accent-color: var(--gold); cursor: pointer; }
+        .tos-check a { color: var(--gold); font-weight: 700; text-decoration: underline; cursor: pointer; }
+        .tos-note { margin: 6px 0 0 28px; font-size: 11.5px; color: var(--text2); }
+        .tos-box.ok .tos-note { color: var(--success); font-weight: 600; }
+        #tos-modal { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 12, 30, .74); backdrop-filter: blur(4px); }
+        #tos-modal.open { display: flex; }
+        .tos-panel { width: min(900px, 100%); height: min(92vh, 920px); display: flex; flex-direction: column; background: var(--surface); border-radius: 18px; overflow: hidden; box-shadow: 0 40px 100px rgba(0, 0, 0, .55); border: 1px solid rgba(201, 162, 39, .3); }
+        .tos-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--navy); color: #fff; font-weight: 700; font-size: 14px; border-bottom: 2px solid var(--gold); }
+        .tos-bar button { width: 34px; height: 34px; border-radius: 9px; color: #fff; font-size: 16px; background: rgba(255, 255, 255, .1); cursor: pointer; }
+        .tos-bar button:hover { background: rgba(255, 255, 255, .2); }
+        .tos-frame { flex: 1; width: 100%; border: 0; background: var(--surface); }
     </style>
 </head>
 <body>
@@ -1977,7 +1993,14 @@
                     <label class="form-label">Contact phone</label>
                     <input type="tel" id="reg-phone" class="form-input" placeholder="+250…">
                 </div>
-                <button class="btn-primary" id="request-btn"><i class="ti ti-send"></i> Submit Request</button>
+                <div class="tos-box" id="tos-box">
+                    <label class="tos-check">
+                        <input type="checkbox" id="reg-terms">
+                        <span>I have read and agree to the <a href="terms-of-service.html" id="tos-link" target="_blank" rel="noopener">Terms of Service</a>.</span>
+                    </label>
+                    <div class="tos-note" id="tos-note" aria-live="polite">Tick the box to activate the Submit button.</div>
+                </div>
+                <button class="btn-primary" id="request-btn" disabled><i class="ti ti-send"></i> Submit Request</button>
                 <div class="auth-links">Already have an account? <a id="show-login">Sign in</a></div>
             </div>
             <div id="librarian-gate-view" style="display:none;">
@@ -1991,6 +2014,14 @@
                     <div class="auth-links"><a id="gate-cancel-link">Stay on Staff Portal instead</a></div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Terms of Service pop-up (shows terms-of-service.html without leaving the form) -->
+    <div id="tos-modal" role="dialog" aria-modal="true" aria-labelledby="tos-modal-title">
+        <div class="tos-panel">
+            <div class="tos-bar"><span id="tos-modal-title">Terms of Service</span><button type="button" id="tos-close" aria-label="Close">✕</button></div>
+            <iframe class="tos-frame" id="tos-frame" title="Terms of Service" loading="lazy"></iframe>
         </div>
     </div>
 
@@ -2580,7 +2611,7 @@
                 });
             });
             typewrite($('footer-text'), 'Powered by', 60, 600, () => {
-                typewrite($('footer-brand'), 'BILLAN TECH HOUSE COMPANY', 70, 400);
+                typewrite($('footer-brand'), 'Billan Company', 70, 400);
             });
             try {
                 const { data: { session } } = await sb.auth.getSession();
@@ -2774,6 +2805,54 @@
             }
         }
 
+        /* ───────── Terms of Service gate (registration) ─────────
+           The Submit button stays disabled until the box is ticked. The terms open in a pop-up (the form is
+           never lost). Acceptance (version + time) is saved with the request when the database has the
+           columns from libraryos-terms.sql; otherwise the request is still saved without it. */
+        const TOS_VERSION = '1.0', TOS_KEY = 'libraryos-tos';
+        let tosAcceptedAt = null, tosLastFocus = null;
+        function syncRegisterGate() {
+            const ok = $('reg-terms').checked;
+            $('request-btn').disabled = !ok;
+            $('tos-box').classList.toggle('ok', ok);
+            $('tos-note').textContent = ok ? 'Thank you. You can submit your request now.' : 'Tick the box to activate the Submit button.';
+            if (!ok) tosAcceptedAt = null; else if (!tosAcceptedAt) tosAcceptedAt = new Date().toISOString();
+        }
+        function openTerms() {
+            tosLastFocus = document.activeElement;
+            const f = $('tos-frame');
+            if (!f.getAttribute('src')) f.setAttribute('src', 'terms-of-service.html?embed=1&theme=light');
+            $('tos-modal').classList.add('open');
+            $('tos-close').focus();
+        }
+        function closeTerms() {
+            $('tos-modal').classList.remove('open');
+            if (tosLastFocus && tosLastFocus.focus) tosLastFocus.focus();
+        }
+        function initTermsGate() {
+            $('reg-terms').addEventListener('change', syncRegisterGate);
+            $('tos-link').addEventListener('click', e => { e.preventDefault(); openTerms(); });
+            $('tos-close').addEventListener('click', closeTerms);
+            $('tos-modal').addEventListener('click', e => { if (e.target === $('tos-modal')) closeTerms(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('tos-modal').classList.contains('open')) closeTerms(); });
+            /* the pop-up page tells us when the visitor accepted */
+            window.addEventListener('message', e => {
+                if (e.origin !== window.location.origin || !e.data || e.data.type !== 'libraryos-tos-accepted') return;
+                $('reg-terms').checked = true; tosAcceptedAt = e.data.at || new Date().toISOString();
+                syncRegisterGate(); closeTerms(); $('request-btn').focus();
+            });
+            /* someone who already accepted this version on the terms page does not have to tick again */
+            const prefill = () => {
+                try {
+                    const a = JSON.parse(localStorage.getItem(TOS_KEY) || 'null');
+                    if (a && a.v === TOS_VERSION && !$('reg-terms').checked) { $('reg-terms').checked = true; tosAcceptedAt = a.at; }
+                } catch (e) {}
+                syncRegisterGate();
+            };
+            $('show-register').addEventListener('click', prefill);
+            syncRegisterGate();
+        }
+
         async function submitRegistrationRequest() {
             const schoolName = $('reg-school-name').value.trim();
             const location = $('reg-location').value.trim();
@@ -2781,25 +2860,35 @@
             const email = $('reg-email').value.trim();
             const phone = $('reg-phone').value.trim();
             if (!schoolName || !email) { toast('School name and contact email are required', 'error'); return; }
+            if (!$('reg-terms').checked) { toast('Please agree to the Terms of Service first', 'error'); return; }
             const btn = $('request-btn');
             btn.disabled = true;
             btn.innerHTML = '<i class="ti ti-loader-2"></i> Submitting…';
             try {
-                const { error } = await sb.from('registration_requests').insert({
+                const row = {
                     school_name: schoolName,
                     location: location || null,
                     head_teacher_name: headTeacher || null,
                     contact_email: email,
                     contact_phone: phone || null,
-                    establishment_letter_url: null // wire up file upload separately if desired
-                });
+                    establishment_letter_url: null, // wire up file upload separately if desired
+                    terms_version: TOS_VERSION,
+                    terms_accepted_at: tosAcceptedAt || new Date().toISOString()
+                };
+                let { error } = await sb.from('registration_requests').insert(row);
+                // database not updated yet (libraryos-terms.sql not run)? still save the request, without the proof
+                if (error && /terms_(version|accepted_at)|PGRST204|42703|42501|permission denied/i.test((error.code || '') + ' ' + (error.message || ''))) {
+                    delete row.terms_version; delete row.terms_accepted_at;
+                    ({ error } = await sb.from('registration_requests').insert(row));
+                }
                 if (error) throw error;
                 toast('Request submitted. You will be contacted once approved.', 'success');
                 ['reg-school-name', 'reg-location', 'reg-headteacher', 'reg-email', 'reg-phone'].forEach(id => $(id).value = '');
+                $('reg-terms').checked = false;
                 $('login-view').style.display = 'block';
                 $('register-view').style.display = 'none';
             } catch (e) { toast(e.message, 'error'); } finally {
-                btn.disabled = false;
+                syncRegisterGate();   // button follows the Terms checkbox
                 btn.innerHTML = '<i class="ti ti-send"></i> Submit Request';
             }
         }
@@ -3814,6 +3903,7 @@ async function launchAdminPortal() {
         function bindListeners() {
             $('login-btn').addEventListener('click', doLogin);
             $('request-btn').addEventListener('click', submitRegistrationRequest);
+            initTermsGate();
             $('logout-btn').addEventListener('click', doLogout);
             $('show-register').addEventListener('click', () => { $('login-view').style.display = 'none';
                 $('register-view').style.display = 'block'; });
