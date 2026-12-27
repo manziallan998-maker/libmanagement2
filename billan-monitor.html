@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>· System Monitor</title>
+<title>BILLAN · System Monitor</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root {
@@ -444,6 +444,27 @@
   .hint-note { font-size:11px; color:var(--slate2); margin-top:6px; }
   .page-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
   @media (max-width:640px) { .row2 { grid-template-columns:1fr; } .ct-item { grid-template-columns:auto 1fr; } .ct-side { grid-column:1 / -1; justify-items:start; text-align:left; } }
+
+  /* ── SYSTEM VIDEOS ── */
+  .vd-thumb { width:92px; height:52px; border-radius:8px; object-fit:cover; background:var(--navy4); display:grid; place-items:center; flex:none; overflow:hidden; position:relative; color:var(--slate2); font-size:20px; cursor:pointer; }
+  .vd-thumb img, .vd-thumb video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .vd-thumb::after { content:"▶"; position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:15px; background:rgba(0,0,0,.28); opacity:0; transition:opacity .15s; }
+  .vd-thumb:hover::after { opacity:1; }
+  .vd-title { display:flex; gap:12px; align-items:center; }
+  .vd-title b { color:#fff; font-size:13px; display:block; }
+  .vd-title small { color:var(--slate2); display:block; max-width:360px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .src-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+  .src-tabs button { padding:10px 8px; border-radius:8px; border:1px solid var(--navy4); background:var(--navy); color:var(--slate); font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
+  .src-tabs button:hover { border-color:var(--gold); }
+  .src-tabs button.active { background:rgba(212,168,67,.14); border-color:var(--gold); color:#fff; }
+  .vd-detect { font-size:12px; margin-top:6px; min-height:16px; color:var(--slate2); }
+  .vd-detect.ok { color:#4ADE80; font-weight:600; } .vd-detect.bad { color:#F87171; }
+  .vd-prev { width:120px; height:68px; border-radius:8px; object-fit:cover; background:var(--navy4); display:none; }
+  .vd-prev.show { display:block; }
+  .vd-stage { position:relative; aspect-ratio:16/9; background:#000; border-radius:8px; overflow:hidden; }
+  .vd-stage iframe, .vd-stage video { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .vd-stage .msg { position:absolute; inset:0; display:grid; place-items:center; text-align:center; color:#fff; padding:20px; font-size:13px; }
+  .vd-stage .msg a { color:var(--gold); }
 </style>
 </head>
 <body>
@@ -454,7 +475,7 @@
     <div class="login-logo">
       <div class="orb">B</div>
       <div class="brand">
-        <span>BILLAN TECH HOUSEPLATFORM</span>
+        <span>BILLAN PLATFORM</span>
         <span>System Monitor</span>
       </div>
     </div>
@@ -513,6 +534,9 @@
       </div>
       <div class="nav-item" data-page="announcements" onclick="navTo('announcements',this)">
         <span class="icon">📣</span> Announcements
+      </div>
+      <div class="nav-item" data-page="videos" onclick="navTo('videos',this)">
+        <span class="icon">🎬</span> System Videos
       </div>
     </div>
     <div class="sidebar-section">
@@ -700,6 +724,29 @@
         </table></div></div>
       </div>
 
+      <!-- ═══ SYSTEM VIDEOS (video_categories, videos) ═══ -->
+      <div id="page-videos" class="page">
+        <div class="page-bar">
+          <div class="tabs" id="videos-tabs" style="margin:0;">
+            <div class="tab" data-tab="videos" onclick="vdSetTab('videos')">Videos</div>
+            <div class="tab" data-tab="cats" onclick="vdSetTab('cats')">Categories</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select class="mf-in" id="vd-filter" style="width:auto;" onchange="vdRenderVideos()" aria-label="Filter by category"></select>
+            <button class="btn btn-primary" id="vd-add" onclick="vdAddClick()">＋ New video</button>
+          </div>
+        </div>
+        <div style="font-size:12.5px;color:var(--slate);margin:-6px 0 14px;">What you publish here appears on the <strong style="color:#E2E8F0;">System videos</strong> page of LibraryOS, grouped by category.</div>
+        <div class="card" id="vd-videos-card"><div class="tbl-wrap"><table>
+          <thead><tr><th>Video</th><th>Category</th><th>Source</th><th>Status</th><th>Length</th><th></th></tr></thead>
+          <tbody id="vd-tbody"></tbody>
+        </table></div></div>
+        <div class="card" id="vd-cats-card" style="display:none;"><div class="tbl-wrap"><table>
+          <thead><tr><th>Category</th><th>Videos</th><th>Order</th><th>Status</th><th></th></tr></thead>
+          <tbody id="vd-cat-tbody"></tbody>
+        </table></div></div>
+      </div>
+
       <!-- ═══ SETTINGS ═══ -->
       <div id="page-settings" class="page">
         <div class="grid2">
@@ -808,6 +855,94 @@
       <button class="btn btn-ghost" onclick="closeModal('modal-ann')">Cancel</button>
       <button class="btn btn-primary" id="ann-save-btn" onclick="saveAnn()">Save announcement</button>
     </div>
+  </div>
+</div>
+
+<!-- System videos: video editor -->
+<div class="modal-overlay" id="modal-video">
+  <div class="modal wide">
+    <div class="modal-hdr"><h3 id="vd-h">New video</h3><button class="modal-close" onclick="closeModal('modal-video')">✕</button></div>
+    <div class="modal-body" style="max-height:68vh;overflow:auto;">
+      <label class="mf-lbl" style="margin-top:0" for="vd-title">Title</label>
+      <input class="mf-in" id="vd-title" maxlength="140" placeholder="e.g. How to issue a book">
+      <div class="row2">
+        <div><label class="mf-lbl" for="vd-cat">Category</label><select class="mf-in" id="vd-cat"></select></div>
+        <div><label class="mf-lbl" for="vd-sort">Order <span style="text-transform:none;letter-spacing:0;font-weight:500">(smaller shows first)</span></label><input class="mf-in" id="vd-sort" type="number" value="0"></div>
+      </div>
+      <label class="mf-lbl" for="vd-desc">Description <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></label>
+      <textarea class="mf-in" id="vd-desc" maxlength="1000" placeholder="What will people learn in this video?"></textarea>
+
+      <label class="mf-lbl">Where is the video?</label>
+      <div class="src-tabs" id="vd-src">
+        <button type="button" data-src="embed" class="active">▶ YouTube / Vimeo link</button>
+        <button type="button" data-src="link">🔗 Direct video link</button>
+        <button type="button" data-src="upload">⬆ Upload a file</button>
+      </div>
+      <div id="vd-pane-embed">
+        <input class="mf-in" id="vd-url-embed" placeholder="Paste a YouTube or Vimeo link" inputmode="url">
+        <div class="vd-detect" id="vd-detect"></div>
+        <div class="hint-note">Tip: for long or large videos, publish them on YouTube (Unlisted) or Vimeo and paste the link here. It plays best and costs no storage.</div>
+      </div>
+      <div id="vd-pane-link" style="display:none;">
+        <input class="mf-in" id="vd-url-link" placeholder="https://… .mp4 / .webm" inputmode="url">
+        <div class="hint-note">The link must start with https:// and point straight to a video file.</div>
+      </div>
+      <div id="vd-pane-upload" style="display:none;">
+        <input class="mf-in" id="vd-file" type="file" accept="video/mp4,video/webm,video/ogg">
+        <div class="hint-note" id="vd-file-note">MP4 or WebM, up to 50 MB.</div>
+      </div>
+
+      <div class="row2">
+        <div><label class="mf-lbl" for="vd-dur">Length <span style="text-transform:none;letter-spacing:0;font-weight:500">(mm:ss, optional)</span></label><input class="mf-in" id="vd-dur" placeholder="e.g. 3:45"></div>
+        <div><label class="mf-lbl" for="vd-date">Publish date <span style="text-transform:none;letter-spacing:0;font-weight:500">(empty = now)</span></label><input class="mf-in" id="vd-date" type="datetime-local"></div>
+      </div>
+
+      <label class="mf-lbl">Thumbnail <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></label>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <img class="vd-prev" id="vd-prev" alt="Thumbnail preview" onerror="this.classList.remove('show')">
+        <div style="flex:1;min-width:220px;">
+          <input class="mf-in" id="vd-thumb-url" placeholder="https://… image link" inputmode="url">
+          <input class="mf-in" id="vd-thumb-file" type="file" accept="image/jpeg,image/png,image/webp" style="margin-top:6px;">
+          <div class="hint-note">YouTube videos get their picture automatically. Uploaded videos use a frame of the video.</div>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="vd-pub" checked> Published (visible on the System videos page)</label>
+      <label class="chk"><input type="checkbox" id="vd-feat"> ★ Featured</label>
+      <div class="hint-note" id="vd-status"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-video')">Cancel</button>
+      <button class="btn btn-primary" id="vd-save" onclick="vdSave()">Save video</button>
+    </div>
+  </div>
+</div>
+
+<!-- System videos: category editor -->
+<div class="modal-overlay" id="modal-vcat">
+  <div class="modal">
+    <div class="modal-hdr"><h3 id="vc-h">New category</h3><button class="modal-close" onclick="closeModal('modal-vcat')">✕</button></div>
+    <div class="modal-body">
+      <label class="mf-lbl" style="margin-top:0" for="vc-name">Name</label>
+      <input class="mf-in" id="vc-name" maxlength="80" placeholder="e.g. Getting started">
+      <label class="mf-lbl" for="vc-desc">Short description <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></label>
+      <input class="mf-in" id="vc-desc" maxlength="300" placeholder="Shown under the category name">
+      <label class="mf-lbl" for="vc-sort">Order <span style="text-transform:none;letter-spacing:0;font-weight:500">(smaller shows first)</span></label>
+      <input class="mf-in" id="vc-sort" type="number" value="0">
+      <label class="chk"><input type="checkbox" id="vc-pub" checked> Published (its videos can be seen)</label>
+      <div class="hint-note" id="vc-slug-note"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-vcat')">Cancel</button>
+      <button class="btn btn-primary" id="vc-save" onclick="vcSave()">Save category</button>
+    </div>
+  </div>
+</div>
+
+<!-- System videos: preview -->
+<div class="modal-overlay" id="modal-vpreview">
+  <div class="modal wide">
+    <div class="modal-hdr"><h3 id="vp-h">Preview</h3><button class="modal-close" onclick="vdClosePreview()">✕</button></div>
+    <div class="modal-body"><div class="vd-stage" id="vp-stage"></div></div>
   </div>
 </div>
 
@@ -1046,6 +1181,7 @@ const PAGE_TITLES = {
   inbox:     'Inbox · Contact Messages',
   reviews:   'Reviews & Ratings',
   announcements: 'Announcements',
+  videos: 'System Videos',
   requests:  'Registration Requests',
   schools:   'All Schools',
   audit:     'Platform Audit Log',
@@ -1065,6 +1201,7 @@ function navTo(page, el) {
   if (page === 'inbox')     loadInbox();
   if (page === 'reviews')   loadReviews();
   if (page === 'announcements') loadAnnAdmin();
+  if (page === 'videos') vdLoad();
 }
 function refreshPage() {
   const active = document.querySelector('.nav-item.active')?.dataset?.page;
@@ -1612,7 +1749,7 @@ function timeAgo(dt) {
   return fmtDate(dt);
 }
 function actionLabel(a) {
-  const m = { reply_message:'Replied to message', reply_review:'Replied to review', moderate_review:'Moderated review', save_announcement:'Saved announcement', delete_announcement:'Deleted announcement', delete_message:'Deleted message', approve_school:'Approved School', reject_school:'Rejected School', suspend_school:'Suspended School', reactivate_school:'Reactivated School', reset_admin_password:'Reset Password', enter_monitor_hub:'Entered Monitor Hub' };
+  const m = { save_video:'Saved video', delete_video:'Deleted video', save_video_category:'Saved video category', delete_video_category:'Deleted video category', reply_message:'Replied to message', reply_review:'Replied to review', moderate_review:'Moderated review', save_announcement:'Saved announcement', delete_announcement:'Deleted announcement', delete_message:'Deleted message', approve_school:'Approved School', reject_school:'Rejected School', suspend_school:'Suspended School', reactivate_school:'Reactivated School', reset_admin_password:'Reset Password', enter_monitor_hub:'Entered Monitor Hub' };
   return m[a] || a;
 }
 function actionIcon(a) {
@@ -1758,7 +1895,7 @@ async function sendMessageReply(id) {
   await sb.from('contact_messages').update({ status: 'answered', answered_at: new Date().toISOString(), handled_by: currentUser.id }).eq('id', id);
   audit('reply_message', { message_id: id });
   const subject = 'Re: ' + (SUBJECTS[m.subject] || 'Your message to LibraryOS');
-  const text = body + '\n\n— ' + adminLabel() + '\nLibraryOS · BILLAN TECH HOUSECompany';
+  const text = body + '\n\n— ' + adminLabel() + '\nLibraryOS · Billan Company';
   toast('Reply saved. Opening your email app…', 'success');
   window.location.href = 'mailto:' + encodeURIComponent(m.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
   m.status = 'answered'; renderMessageThread(m); loadInbox(); loadCmBadges();
@@ -1934,6 +2071,348 @@ function confirmDeleteAnn(id) {
   cmById('modal-confirm-ok').textContent = 'Yes, delete'; cmById('modal-confirm-ok').className = 'btn btn-danger';
   cmById('modal-confirm').classList.add('open');
 }
+
+
+/* ══════════════════════════════════════════════════
+   SYSTEM VIDEOS  ·  categories + videos shown on system-videos.html
+   Tables: video_categories, videos · Storage bucket: system-videos   (see libraryos-videos.sql)
+══════════════════════════════════════════════════ */
+const VD_BUCKET = 'system-videos', VD_MAX_BYTES = 50 * 1024 * 1024;
+const VD_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/ogg'], VD_IMG_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+let vdTab = 'videos', vdCats = [], vdVids = [], vdEditId = null, vcEditId = null, vdSrc = 'embed', vdSaving = false;
+let vdKeep = { storage_path: null, thumbnail_path: null }, vdDetected = null, vdFileDuration = null;
+const vdEl = id => document.getElementById(id);
+const vdIsHttps = u => /^https:\/\//i.test(u || '');
+
+function vdSetTab(t) { vdTab = t; vdSync(); }
+function vdAddClick() { vdTab === 'cats' ? openVcat() : openVideo(); }
+function vdSync() {
+  syncTabs('videos-tabs', vdTab);
+  vdEl('vd-videos-card').style.display = vdTab === 'videos' ? '' : 'none';
+  vdEl('vd-cats-card').style.display = vdTab === 'cats' ? '' : 'none';
+  vdEl('vd-filter').style.display = vdTab === 'videos' ? '' : 'none';
+  vdEl('vd-add').textContent = vdTab === 'cats' ? '＋ New category' : '＋ New video';
+}
+async function vdLoad() {
+  vdSync();
+  vdEl('vd-tbody').innerHTML = '<tr><td colspan="6"><div class="skeleton sk-row"></div></td></tr>';
+  const [c, v] = await Promise.all([
+    sb.from('video_categories').select('*').order('sort_order').order('name'),
+    sb.from('videos').select('*').order('sort_order').order('published_at', { ascending: false }).limit(500)
+  ]);
+  const err = c.error || v.error;
+  if (err) {
+    const msg = `<tr><td colspan="6"><div class="empty-state"><div class="es-icon">⚠️</div><p>Could not load: ${esc(err.message)}<br><small>Did you run <b>libraryos-videos.sql</b> in Supabase, and are you a super_admin?</small></p></div></td></tr>`;
+    vdEl('vd-tbody').innerHTML = msg; vdEl('vd-cat-tbody').innerHTML = msg; return;
+  }
+  vdCats = c.data || []; vdVids = v.data || [];
+  vdRenderFilter(); vdRenderVideos(); vdRenderCats();
+}
+function vdRenderFilter() {
+  const sel = vdEl('vd-filter'), cur = sel.value;
+  sel.innerHTML = '<option value="">All categories</option>' + vdCats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  sel.value = vdCats.some(c => c.id === cur) ? cur : '';
+}
+function vdThumbHtml(v) {
+  let inner = '🎬';
+  if (vdIsHttps(v.thumbnail_url)) inner = `<img src="${esc(v.thumbnail_url)}" alt="" loading="lazy" onerror="this.remove()">`;
+  else if (v.source_type === 'youtube') inner = `<img src="https://i.ytimg.com/vi/${esc(v.external_id)}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`;
+  else if (v.source_type === 'file' && vdIsHttps(v.video_url)) inner = `<video src="${esc(v.video_url)}#t=0.6" preload="metadata" muted></video>`;
+  return `<div class="vd-thumb" onclick="vdPreview('${v.id}')" title="Preview">${inner}</div>`;
+}
+const vdDur = s => { if (!s) return '—'; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+function vdRenderVideos() {
+  const tb = vdEl('vd-tbody'), f = vdEl('vd-filter').value;
+  const list = vdVids.filter(v => !f || v.category_id === f);
+  if (!list.length) { tb.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="es-icon">🎬</div><p>${vdCats.length ? 'No videos here yet. Publish the first one!' : 'Create a category first (Categories tab), then add videos to it.'}</p></div></td></tr>`; return; }
+  const now = Date.now();
+  tb.innerHTML = list.map(v => {
+    const cat = vdCats.find(c => c.id === v.category_id);
+    const due = new Date(v.published_at) > now;
+    const live = v.is_published && !due && cat && cat.is_published;
+    const st = !v.is_published ? ['badge-slate', 'Draft'] : due ? ['badge-blue', 'Scheduled'] : (cat && !cat.is_published) ? ['badge-amber', 'Category off'] : ['badge-green', 'Live'];
+    const src = { youtube: 'YouTube', vimeo: 'Vimeo', file: v.storage_path ? 'Uploaded' : 'Direct link' }[v.source_type];
+    return `<tr>
+      <td><div class="vd-title">${vdThumbHtml(v)}<div><b>${esc(v.title)}${v.is_featured ? ' ★' : ''}</b><small>${esc(v.description || '')}</small></div></div></td>
+      <td>${esc(cat ? cat.name : '—')}</td>
+      <td><span class="badge badge-slate">${src}</span></td>
+      <td><span class="badge ${st[0]}"><span class="dot"></span>${st[1]}</span></td>
+      <td>${vdDur(v.duration_seconds)}</td>
+      <td><div class="action-row">
+        <button class="btn btn-ghost btn-sm" onclick="openVideo('${v.id}')">Edit</button>
+        <button class="btn btn-info btn-sm" onclick="vdTogglePub('${v.id}',${!v.is_published})">${v.is_published ? 'Unpublish' : 'Publish'}</button>
+        <button class="btn btn-danger btn-sm" onclick="vdConfirmDelete('${v.id}')">Delete</button>
+      </div></td></tr>`;
+  }).join('');
+}
+function vdRenderCats() {
+  const tb = vdEl('vd-cat-tbody');
+  if (!vdCats.length) { tb.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="es-icon">🗂️</div><p>No categories yet. Create the first one!</p></div></td></tr>'; return; }
+  tb.innerHTML = vdCats.map(c => {
+    const n = vdVids.filter(v => v.category_id === c.id).length;
+    return `<tr>
+      <td><strong style="color:#fff">${esc(c.name)}</strong><div style="font-size:12px;color:var(--slate2)">${esc(c.description || '')}</div></td>
+      <td>${n}</td><td>${c.sort_order}</td>
+      <td><span class="badge ${c.is_published ? 'badge-green' : 'badge-slate'}"><span class="dot"></span>${c.is_published ? 'Published' : 'Hidden'}</span></td>
+      <td><div class="action-row">
+        <button class="btn btn-ghost btn-sm" onclick="openVcat('${c.id}')">Edit</button>
+        <button class="btn btn-info btn-sm" onclick="vcTogglePub('${c.id}',${!c.is_published})">${c.is_published ? 'Hide' : 'Publish'}</button>
+        <button class="btn btn-danger btn-sm" onclick="vcConfirmDelete('${c.id}')">Delete</button>
+      </div></td></tr>`;
+  }).join('');
+}
+
+/* ── understanding links ── */
+function vdParseLink(raw) {
+  let u; try { u = new URL((raw || '').trim()); } catch (e) { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const h = u.hostname.replace(/^(www|m|music)\./, ''); let id = null;
+  if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else { const m = u.pathname.match(/^\/(embed|shorts|live|v)\/([^/?]+)/); id = m && m[2]; }
+  }
+  if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) return { type: 'youtube', id, url: 'https://www.youtube.com/watch?v=' + id };
+  if (h === 'vimeo.com' || h === 'player.vimeo.com') {
+    const m = u.pathname.match(/(?:\/video)?\/(\d{5,12})(?:\/|$)/);
+    if (m) return { type: 'vimeo', id: m[1], url: 'https://vimeo.com/' + m[1] };
+  }
+  return null;
+}
+function vdParseDur(t) {
+  t = (t || '').trim(); if (!t) return null;
+  const p = t.split(':').map(Number); if (p.some(n => !Number.isFinite(n) || n < 0) || p.length > 3) return NaN;
+  const s = p.length === 1 ? p[0] : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 3600 + p[1] * 60 + p[2];
+  return s >= 1 && s <= 86400 ? Math.round(s) : NaN;
+}
+function vdReadDuration(src, revoke) {
+  return new Promise(res => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    const done = d => { if (revoke) URL.revokeObjectURL(src); res(d); };
+    v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? Math.round(v.duration) : null);
+    v.onerror = () => done(null); setTimeout(() => done(null), 8000); v.src = src;
+  });
+}
+function vdSetSrc(mode) {
+  vdSrc = mode;
+  document.querySelectorAll('#vd-src button').forEach(b => b.classList.toggle('active', b.dataset.src === mode));
+  ['embed', 'link', 'upload'].forEach(m => vdEl('vd-pane-' + m).style.display = m === mode ? '' : 'none');
+}
+function vdUpdateDetect() {
+  const d = vdEl('vd-detect'), val = vdEl('vd-url-embed').value.trim();
+  vdDetected = val ? vdParseLink(val) : null;
+  if (!val) { d.textContent = ''; d.className = 'vd-detect'; return; }
+  if (vdDetected) { d.textContent = '✓ ' + (vdDetected.type === 'youtube' ? 'YouTube' : 'Vimeo') + ' video found (' + vdDetected.id + ')'; d.className = 'vd-detect ok'; }
+  else { d.textContent = 'That is not a YouTube or Vimeo video link.'; d.className = 'vd-detect bad'; }
+  if (vdDetected && vdDetected.type === 'vimeo') vdVimeoAutofill(vdDetected);
+}
+async function vdVimeoAutofill(det) {            // Vimeo allows this lookup from the browser; best effort, silent if it fails
+  try {
+    const r = await fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(det.url)); if (!r.ok) return;
+    const j = await r.json(); if (!vdDetected || vdDetected.id !== det.id) return;
+    if (!vdEl('vd-title').value.trim() && j.title) vdEl('vd-title').value = j.title.slice(0, 140);
+    if (!vdEl('vd-dur').value.trim() && j.duration) vdEl('vd-dur').value = vdDur(Math.round(j.duration));
+    if (!vdEl('vd-thumb-url').value.trim() && vdIsHttps(j.thumbnail_url)) { vdEl('vd-thumb-url').value = j.thumbnail_url; vdShowPrev(j.thumbnail_url); }
+  } catch (e) {}
+}
+function vdShowPrev(src) { const p = vdEl('vd-prev'); if (src) { p.src = src; p.classList.add('show'); } else { p.removeAttribute('src'); p.classList.remove('show'); } }
+function vdToLocal(iso) { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+
+function openVideo(id) {
+  if (!vdCats.length) { toast('Create a category first (Categories tab).', 'error'); vdSetTab('cats'); return; }
+  vdEditId = id || null; vdDetected = null; vdFileDuration = null;
+  const v = id ? vdVids.find(x => x.id === id) : null;
+  vdKeep = { storage_path: v ? v.storage_path : null, thumbnail_path: v ? v.thumbnail_path : null };
+  vdEl('vd-h').textContent = v ? 'Edit video' : 'New video';
+  vdEl('vd-title').value = v ? v.title : ''; vdEl('vd-desc').value = v ? (v.description || '') : '';
+  vdEl('vd-cat').innerHTML = vdCats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.is_published ? '' : ' (hidden)'}</option>`).join('');
+  vdEl('vd-cat').value = v ? v.category_id : (vdEl('vd-filter').value || vdCats[0].id);
+  vdEl('vd-sort').value = v ? v.sort_order : 0;
+  vdEl('vd-dur').value = v && v.duration_seconds ? vdDur(v.duration_seconds) : '';
+  vdEl('vd-date').value = v ? vdToLocal(v.published_at) : '';
+  vdEl('vd-pub').checked = v ? v.is_published : true; vdEl('vd-feat').checked = v ? v.is_featured : false;
+  vdEl('vd-url-embed').value = ''; vdEl('vd-url-link').value = ''; vdEl('vd-file').value = ''; vdEl('vd-thumb-file').value = '';
+  vdEl('vd-thumb-url').value = v && v.thumbnail_url ? v.thumbnail_url : ''; vdShowPrev(v && v.thumbnail_url);
+  vdEl('vd-file-note').textContent = 'MP4 or WebM, up to 50 MB.'; vdEl('vd-status').textContent = '';
+  if (v && v.source_type !== 'file') { vdSetSrc('embed'); vdEl('vd-url-embed').value = v.video_url; }
+  else if (v && v.storage_path) { vdSetSrc('upload'); vdEl('vd-file-note').textContent = 'A file is already uploaded. Choose another file only if you want to replace it.'; }
+  else if (v) { vdSetSrc('link'); vdEl('vd-url-link').value = v.video_url; }
+  else vdSetSrc('embed');
+  vdUpdateDetect();
+  vdEl('modal-video').classList.add('open');
+}
+async function vdUploadFile(file, folder) {
+  const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await sb.storage.from(VD_BUCKET).upload(path, file, { cacheControl: '31536000', upsert: false, contentType: file.type });
+  if (error) throw error;
+  return { path, url: sb.storage.from(VD_BUCKET).getPublicUrl(path).data.publicUrl };
+}
+async function vdRemoveFiles(paths) {
+  const list = paths.filter(Boolean); if (!list.length) return;
+  try { await sb.storage.from(VD_BUCKET).remove(list); } catch (e) {}
+}
+async function vdSave() {
+  if (vdSaving) return;
+  const title = vdEl('vd-title').value.trim(), catId = vdEl('vd-cat').value;
+  if (title.length < 3) return toast('Please give the video a title (at least 3 letters).', 'error');
+  if (!catId) return toast('Choose a category.', 'error');
+  const dur = vdParseDur(vdEl('vd-dur').value); if (Number.isNaN(dur)) return toast('Length must look like 3:45 (minutes:seconds).', 'error');
+  const old = vdEditId ? vdVids.find(x => x.id === vdEditId) : null;
+  const file = vdEl('vd-file').files[0], thumbFile = vdEl('vd-thumb-file').files[0];
+  let row = { category_id: catId, title, description: vdEl('vd-desc').value.trim() || null, sort_order: parseInt(vdEl('vd-sort').value, 10) || 0,
+              is_published: vdEl('vd-pub').checked, is_featured: vdEl('vd-feat').checked, duration_seconds: dur };
+  const dv = vdEl('vd-date').value; if (dv) row.published_at = new Date(dv).toISOString(); else if (!old) row.published_at = new Date().toISOString();
+  const newFiles = [], oldToRemove = [];
+  vdSaving = true; const btn = vdEl('vd-save'); btn.disabled = true;
+  try {
+    /* where is the video */
+    if (vdSrc === 'embed') {
+      const det = vdParseLink(vdEl('vd-url-embed').value); if (!det) throw new Error('Paste a valid YouTube or Vimeo link.');
+      Object.assign(row, { source_type: det.type, external_id: det.id, video_url: det.url, storage_path: null });
+      if (old && old.storage_path) oldToRemove.push(old.storage_path);
+    } else if (vdSrc === 'link') {
+      const u = vdEl('vd-url-link').value.trim(); if (!vdIsHttps(u)) throw new Error('The direct video link must start with https://');
+      Object.assign(row, { source_type: 'file', external_id: null, video_url: u, storage_path: null });
+      if (old && old.storage_path) oldToRemove.push(old.storage_path);
+      if (dur === null) { const d = await vdReadDuration(u); if (d) row.duration_seconds = d; }
+    } else {
+      if (file) {
+        if (!VD_VIDEO_TYPES.includes(file.type)) throw new Error('Only MP4, WebM or OGG video files can be uploaded.');
+        if (file.size > VD_MAX_BYTES) throw new Error('This file is ' + Math.round(file.size / 1048576) + ' MB. The limit is 50 MB. For big videos use YouTube or Vimeo.');
+        vdEl('vd-status').textContent = 'Uploading the video… please keep this window open.';
+        if (dur === null) { const d = await vdReadDuration(URL.createObjectURL(file), true); if (d) row.duration_seconds = d; }
+        const up = await vdUploadFile(file, 'videos'); newFiles.push(up.path);
+        Object.assign(row, { source_type: 'file', external_id: null, video_url: up.url, storage_path: up.path });
+        if (old && old.storage_path) oldToRemove.push(old.storage_path);
+      } else if (old && old.storage_path) { /* keep the file that is already there */ }
+      else throw new Error('Choose a video file to upload.');
+    }
+    /* thumbnail */
+    if (thumbFile) {
+      if (!VD_IMG_TYPES.includes(thumbFile.type)) throw new Error('The thumbnail must be a JPG, PNG or WebP image.');
+      if (thumbFile.size > 5 * 1048576) throw new Error('The thumbnail is too big (maximum 5 MB).');
+      vdEl('vd-status').textContent = 'Uploading the thumbnail…';
+      const up = await vdUploadFile(thumbFile, 'thumbs'); newFiles.push(up.path);
+      row.thumbnail_url = up.url; row.thumbnail_path = up.path; if (old && old.thumbnail_path) oldToRemove.push(old.thumbnail_path);
+    } else {
+      const tu = vdEl('vd-thumb-url').value.trim();
+      if (tu && !vdIsHttps(tu)) throw new Error('The thumbnail link must start with https://');
+      row.thumbnail_url = tu || null;
+      if (old && old.thumbnail_path && (!tu || tu !== old.thumbnail_url)) { oldToRemove.push(old.thumbnail_path); row.thumbnail_path = null; }
+    }
+    vdEl('vd-status').textContent = 'Saving…';
+    const { error } = vdEditId ? await sb.from('videos').update(row).eq('id', vdEditId) : await sb.from('videos').insert(row);
+    if (error) throw error;
+    await vdRemoveFiles(oldToRemove);
+    audit('save_video', { title });
+    closeModal('modal-video'); toast('Video saved.', 'success'); vdLoad();
+  } catch (e) {
+    await vdRemoveFiles(newFiles);                 // nothing half-saved is left in storage
+    toast(e.message || 'Could not save the video.', 'error'); vdEl('vd-status').textContent = '';
+  } finally { vdSaving = false; btn.disabled = false; }
+}
+async function vdTogglePub(id, publish) {
+  const { error } = await sb.from('videos').update({ is_published: publish }).eq('id', id);
+  if (error) return toast(error.message, 'error');
+  toast(publish ? 'Published.' : 'Unpublished.', 'success'); vdLoad();
+}
+function vdConfirmDelete(id) {
+  const v = vdVids.find(x => x.id === id); if (!v) return;
+  modalConfirmCallback = async () => {
+    const { error } = await sb.from('videos').delete().eq('id', id);
+    closeModal('modal-confirm');
+    if (error) return toast(error.message, 'error');
+    await vdRemoveFiles([v.storage_path, v.thumbnail_path]);
+    audit('delete_video', { title: v.title }); toast('Video deleted.', 'info'); vdLoad();
+  };
+  cmById('modal-confirm-title').textContent = 'Delete video';
+  cmById('modal-confirm-body').textContent = 'Delete “' + v.title + '” permanently? ' + (v.storage_path ? 'Its uploaded file is removed too. ' : '') + '(Use Unpublish to keep it as a draft.)';
+  cmById('modal-confirm-ok').textContent = 'Yes, delete'; cmById('modal-confirm-ok').className = 'btn btn-danger';
+  cmById('modal-confirm').classList.add('open');
+}
+
+/* ── preview (same player rules as the public page) ── */
+function vdPreview(id) {
+  const v = vdVids.find(x => x.id === id); if (!v) return;
+  vdEl('vp-h').textContent = v.title;
+  const st = vdEl('vp-stage'); st.innerHTML = '';
+  const fail = () => { const m = document.createElement('div'); m.className = 'msg'; m.innerHTML = '<div>This video could not be played.<br><a href="' + esc(v.video_url) + '" target="_blank" rel="noopener">Open it in a new tab</a></div>'; return m; };
+  if (v.source_type === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(v.external_id || '')) {
+    const f = document.createElement('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + v.external_id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; st.appendChild(f);
+  } else if (v.source_type === 'vimeo' && /^[0-9]{5,12}$/.test(v.external_id || '')) {
+    const f = document.createElement('iframe'); f.src = 'https://player.vimeo.com/video/' + v.external_id + '?autoplay=1';
+    f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; st.appendChild(f);
+  } else if (v.source_type === 'file' && vdIsHttps(v.video_url)) {
+    const el = document.createElement('video'); el.controls = true; el.autoplay = true; el.playsInline = true; el.src = v.video_url;
+    el.addEventListener('error', () => el.replaceWith(fail()), { once: true }); st.appendChild(el);
+  } else st.appendChild(fail());
+  vdEl('modal-vpreview').classList.add('open');
+}
+function vdClosePreview() { vdEl('vp-stage').innerHTML = ''; closeModal('modal-vpreview'); }
+
+/* ───────────── categories ───────────── */
+const vcSlugify = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'category';
+function openVcat(id) {
+  vcEditId = id || null; const c = id ? vdCats.find(x => x.id === id) : null;
+  vdEl('vc-h').textContent = c ? 'Edit category' : 'New category';
+  vdEl('vc-name').value = c ? c.name : ''; vdEl('vc-desc').value = c ? (c.description || '') : '';
+  vdEl('vc-sort').value = c ? c.sort_order : (vdCats.length ? Math.max(...vdCats.map(x => x.sort_order)) + 1 : 1);
+  vdEl('vc-pub').checked = c ? c.is_published : true;
+  vdEl('vc-slug-note').textContent = c ? 'Web address name: ' + c.slug + ' (stays the same so shared links keep working).' : '';
+  vdEl('modal-vcat').classList.add('open');
+}
+async function vcSave() {
+  const name = vdEl('vc-name').value.trim(); if (name.length < 2) return toast('Please type the category name.', 'error');
+  const row = { name, description: vdEl('vc-desc').value.trim() || null, sort_order: parseInt(vdEl('vc-sort').value, 10) || 0, is_published: vdEl('vc-pub').checked };
+  const btn = vdEl('vc-save'); btn.disabled = true;
+  try {
+    let error;
+    if (vcEditId) ({ error } = await sb.from('video_categories').update(row).eq('id', vcEditId));
+    else {
+      let slug = vcSlugify(name), n = 2; while (vdCats.some(c => c.slug === slug)) slug = vcSlugify(name) + '-' + n++;
+      ({ error } = await sb.from('video_categories').insert({ ...row, slug }));
+    }
+    if (error) throw error;
+    audit('save_video_category', { name });
+    closeModal('modal-vcat'); toast('Category saved.', 'success'); vdLoad();
+  } catch (e) { toast(e.message || 'Could not save.', 'error'); } finally { btn.disabled = false; }
+}
+async function vcTogglePub(id, publish) {
+  const { error } = await sb.from('video_categories').update({ is_published: publish }).eq('id', id);
+  if (error) return toast(error.message, 'error');
+  toast(publish ? 'Category published.' : 'Category hidden. Its videos are hidden too.', 'success'); vdLoad();
+}
+function vcConfirmDelete(id) {
+  const c = vdCats.find(x => x.id === id); if (!c) return;
+  const n = vdVids.filter(v => v.category_id === id).length;
+  if (n) return toast('“' + c.name + '” still has ' + n + ' video' + (n === 1 ? '' : 's') + '. Move or delete them first (or just hide the category).', 'error');
+  modalConfirmCallback = async () => {
+    const { error } = await sb.from('video_categories').delete().eq('id', id);
+    closeModal('modal-confirm');
+    if (error) return toast(error.message, 'error');
+    audit('delete_video_category', { name: c.name }); toast('Category deleted.', 'info'); vdLoad();
+  };
+  cmById('modal-confirm-title').textContent = 'Delete category';
+  cmById('modal-confirm-body').textContent = 'Delete the category “' + c.name + '” permanently?';
+  cmById('modal-confirm-ok').textContent = 'Yes, delete'; cmById('modal-confirm-ok').className = 'btn btn-danger';
+  cmById('modal-confirm').classList.add('open');
+}
+
+/* editor wiring (runs once the page has loaded) */
+document.querySelectorAll('#vd-src button').forEach(b => b.addEventListener('click', () => vdSetSrc(b.dataset.src)));
+vdEl('vd-url-embed').addEventListener('input', vdUpdateDetect);
+vdEl('vd-thumb-url').addEventListener('input', e => vdShowPrev(vdIsHttps(e.target.value.trim()) ? e.target.value.trim() : ''));
+vdEl('vd-thumb-file').addEventListener('change', e => { const f = e.target.files[0]; if (f) vdShowPrev(URL.createObjectURL(f)); });
+vdEl('vd-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const mb = (f.size / 1048576).toFixed(1);
+  if (!VD_VIDEO_TYPES.includes(f.type)) { vdEl('vd-file-note').textContent = '⚠ Only MP4, WebM or OGG files can be uploaded.'; return; }
+  vdEl('vd-file-note').textContent = f.size > VD_MAX_BYTES ? '⚠ ' + f.name + ' is ' + mb + ' MB: over the 50 MB limit. Use YouTube or Vimeo instead.' : f.name + ' · ' + mb + ' MB';
+  const d = await vdReadDuration(URL.createObjectURL(f), true);
+  if (d && !vdEl('vd-dur').value.trim()) vdEl('vd-dur').value = vdDur(d);
+});
 
 /* close modals on overlay click */
 document.querySelectorAll('.modal-overlay').forEach(o => {
